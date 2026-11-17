@@ -51,6 +51,20 @@ lfy-cli pipeline update_pipeline '{"pipeline_id": 111, "updates": {}}'
 
 > **说明**：`object_id` 均填当前商机的 `pipeline_id`。ID 类字段（`stage_id`、`sales_id`、`status_id`、`win_possibility`）JSON 反序列化失败或 ≤0 时报参数错误。`delivery_status`、`revenue_status`、`phase` 等未列出的键视为未知字段，报参数错误。
 
+### ⚠️ 阶段推进（升阶段）的正确写法——字段名是 `stage_id`，**没有 `stage` 这个键**
+
+```bash
+# ✅ 正确：stage_id 传 get_sales_stage 返回的阶段 stage_id（长数字 ID）
+lfy-cli pipeline update_pipeline '{"pipeline_id":111,"updates":{"stage_id":22946051355}}'
+
+# ❌ 错误：updates 里传 "stage" 会直接报 参数错误（该键不存在于白名单）
+lfy-cli pipeline update_pipeline '{"pipeline_id":111,"updates":{"stage":20}}'
+```
+
+- **`stage` 是无效键**：传 `"stage"`（无论值是序号还是百分比）一律报 `参数错误`；这是历史实测中踩过的坑
+- **`stage_id` 的取值来源**：`lfy-cli pipeline get_sales_stage '{"gtm_id":<gtm_id>}'` 返回的各阶段 `stage_id` 字段（也可用 `pipeline get_list` 返回的 `stage_id`）；**不是阶段序号、不是 0/20/40/60/80/100 百分比、也不是 1/2/3**
+- 推进阶段 = 把 `stage_id` 换成目标阶段的 id；建议先与销售确认目标阶段，再调用（治理约束：仅在销售本人确认后由智能体执行）
+
 ## base_api HTTP 响应体
 
 成功：

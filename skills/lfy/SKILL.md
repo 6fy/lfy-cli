@@ -1,7 +1,7 @@
 ---
 name: LFY-CLI
 description: 凡问题可用本技能 8 品类 lfy-cli 命令回答（含「我是哪个企业」等身份/组织、客户商机报表日程等，即使用户未提 LFY），或出现 LFY/lfy、明显 LFY 销售业务语境，均必须使用本技能。LFY 销售业务命令行技能，统一覆盖 8 个品类的查询/创建/修改。当用户需要：客户（搜索、我的客户清单、详情、GTM、创建/修改、添加/查看跟进记录）、商机（搜索、阶段、详情、待签单、列表、创建/修改、添加/查看跟进记录）、报表（销售目标、销售大局观、GTM 财务报表）、用户（本人信息、销售名单）、运营（财年、当前周）、日程（最近任务、本周任务、指定日期区间任务、创建任务）、联系人列表、客户/商机编辑下拉选项时使用此技能。首次使用/新手入门/怎么开始用 lfy-cli 时，按 getting_started 引导：安装 → 授权登录 → 查本周日程。用户联系客服或反馈问题时，用浏览器打开客服二维码页面，无需前置条件。
-version: 1.0.6
+version: 1.1.0
 metadata:
   requires:
     bins: ["lfy-cli"]
@@ -37,7 +37,7 @@ metadata:
 | **user（身份/组织）** | 我是哪个企业、我是谁、我属于哪家公司、当前登录用户、我的组织/企业名称 | `user get_self`                                                                        |
 | user                  | 销售有哪些、销售团队、业务员名单                                      | `user get_sales`                                                                       |
 | ops                   | 第几周、本周日期、当前财年                                            | `ops get_current_week` / `ops get_fiscal_year`                                         |
-| schedule              | 本周安排、最近有什么任务、指定日期任务、创建任务/日程                 | `schedule get_current_week` / `get_recent_tasks` / `get_tasks_anytime` / `create_task` |
+| schedule              | 本周安排、最近有什么任务、指定日期任务、创建任务/日程（可关联客户/商机/销售阶段/推荐行动）、删除任务、改任务名/标记状态/改时间、任务加跟进/评论、删任务跟进                 | `schedule get_current_week` / `get_recent_tasks` / `get_tasks_anytime` / `create_task` / `delete_task` / `update_task` / `add_task_follow_up` / `delete_task_follow_up` |
 | customer              | 我的客户清单、搜客户、客户详情、GTM 列表、记跟进、写备注、记录沟通、查看跟进记录 | `customer add_follow_up` / `get_details`；详见 [customer.md](references/customer.md) |
 | pipeline              | 搜商机、待签单、商机列表/详情/阶段、记跟进、写备注、记录沟通、查看商机跟进       | `pipeline add_follow_up` / `get_pipeline_info`；详见 [pipeline.md](references/pipeline.md) |
 | report                | 销售目标、销售大局观、财务报表                                        | 见 [report.md](references/report.md)                                                   |
@@ -101,13 +101,14 @@ metadata:
 
 - **身份/组织必走 `user get_self`**：用户问企业/组织/公司/我是谁/当前账号等（含「我是哪个企业」）→ **禁止**猜测或编造 → 执行 `lfy-cli user get_self '{}'` → 面向用户展示 **`{org_name} - {user_name}`**（不展示 `user_id`）→ 失败按 `Error:` 原文说明，必要时引导 `lfy-cli login`（见 [auth.md](references/auth.md)）。
 - **客户「列表/清单」走 `customer get_list`，禁止用 `search`**：用户说「我的客户列表 / 我的客户清单 / LFY 我的客户清单 / 我有哪些客户 / 列出我负责的客户」时，必须用 `get_list`；`search` 仅用于明确「搜索关键字、快速找客户 ID」。详见 [customer.md](references/customer.md)。
-- **schedule 写能力边界**：用户要「新建/添加/创建一个任务或日程」→ `schedule create_task`；用户要「改/删/完成/取消/延期 **已有** `task_id` 的任务」→ 说明 CLI 不支持，引导 Web 详情页 `https://app.6fenyi.com/tasks/{task_id}`；**禁止**因「不支持修改已有任务」而拒绝 `create_task`。详见 [schedule.md](references/schedule.md)。
+- **schedule 写能力边界**：用户要「新建/添加/创建一个任务或日程」→ `schedule create_task`；用户要「**删除**已有任务」→ `schedule delete_task`（仅负责人/创建者可删，删除前必须与用户确认，不可恢复）；用户要「**改名/标记完成/改状态/改时间**」→ `schedule update_task`（名称 `task_name`；状态 `status_value` 10=待办/20=进行中/30=已完成；时间 `start_time`/`end_time`，格式与 create_task 严格一致：两端同粒度、带时分时 start 必填且 end 晚 15 分钟以上、纯日期可省略 start，改时间必须带 `end_time`；改负责人/描述等不支持，引导 Web 详情页 `https://app.6fenyi.com/tasks/{task_id}`）；用户要「**给任务加跟进/评论**」→ `schedule add_task_follow_up`；用户要「**删任务跟进/评论**」→ `schedule delete_task_follow_up`（仅记录创建者本人可删）；用户要「**改任务跟进内容**」→ **没有修改接口**，先 `delete_task_follow_up` 再 `add_task_follow_up` 重建；**禁止**因「不支持部分修改」而拒绝 `create_task`/`delete_task`/`update_task`。详见 [schedule.md](references/schedule.md)。
 - **schedule 查询命令选择（按顺序匹配，命中即停）**：
   1. 问句**无明确日期/区间** → `get_recent_tasks`（参数固定 `{}`，最稳）
   2. 问句是「本周/这周」 → `get_current_week`
   3. 问句含**明确起止日期**或「上个月 / 某季度 / X 月到 Y 月」 → `get_tasks_anytime`
   - **硬规则**：无法同时确定 `start_date` 与 `end_date` 时，**禁止**调用 `get_tasks_anytime`（会报 `missing start_date`），改用 `get_recent_tasks` 或先向用户追问；**不要**用 `{}` 试探带必填参的命令。
 - **必填 `gtm_id` 命令禁止 `{}` 试探**：`report get_financial_statements`（以及 `pipeline get_sales_stage`、`customer create_customer`、`pipeline create_pipeline` 等 `gtm_id` 必填命令）在拿到 `gtm_id` 前，**禁止**用 `{}` 调用（会报 `缺少 gtm_id 参数`）；必须先 `customer get_gtms` 取 `gtm_id`，或向用户确认 GTM 后再调。
+- **商机升阶段走 `update_pipeline` 的 `stage_id`，没有 `stage` 键**：用户要「推进/升/调整销售阶段」→ `pipeline update_pipeline`，`updates` 传 **`stage_id`**，值 = `pipeline get_sales_stage` 返回的目标阶段 `stage_id`（长数字 ID，**不是**序号/百分比 20/60/80）；传 `"stage"` 一律报 `参数错误`。升阶段前与销售确认目标阶段（治理约束：仅在销售本人确认后执行）。详见 [pipeline_update.md](references/pipeline_update.md)。
 - **跟进记录路由（按顺序匹配，命中即停）**：
   1. 用户要**查看/列出**跟进历史 → 客户：`get_details` 展示 `previous_followup_records`；商机：`get_pipeline_info` 展示 `previous_followup_records`
   2. 用户要**记一条/添加/写备注/记录沟通**且对象为客户 → `customer add_follow_up`；**禁止** `update_customer`（无备注字段）；**禁止** `schedule create_task`
@@ -146,6 +147,10 @@ metadata:
 | 本周任务         | `lfy-cli schedule get_current_week '{"gtm_id":0,"sales_ids":[],"customer_ids":[],"limit":50}'`                                                      | [schedule.md](references/schedule.md)               |
 | 区间任务         | `lfy-cli schedule get_tasks_anytime '{"start_date":"2026-05-01","end_date":"2026-05-18","gtm_id":0,"sales_ids":[],"customer_ids":[],"limit":50}'`   | [schedule.md](references/schedule.md)               |
 | 创建任务         | `lfy-cli schedule create_task '{...}'`                                                                                                              | [schedule.md](references/schedule.md)               |
+| 删除任务         | `lfy-cli schedule delete_task '{"task_id":<task_id>}'`                                                                                              | [schedule_delete_task.md](references/schedule_delete_task.md) |
+| 修改任务（名称/状态） | `lfy-cli schedule update_task '{"task_id":<task_id>,"task_name":"...","status_value":30}'`                                                          | [schedule_update_task.md](references/schedule_update_task.md) |
+| 任务加跟进/评论 | `lfy-cli schedule add_task_follow_up '{"task_id":<task_id>,"content":"..."}'`                                                                       | [schedule_add_task_follow_up.md](references/schedule_add_task_follow_up.md) |
+| 删任务跟进/评论 | `lfy-cli schedule delete_task_follow_up '{"note_id":<note_id>}'`                                                                                    | [schedule_delete_task_follow_up.md](references/schedule_delete_task_follow_up.md) |
 | 联系人列表       | `lfy-cli contact get_list '{...}'`                                                                                                                  | [contact.md](references/contact.md)                 |
 | 下拉选项         | `lfy-cli base get_options '{"object_id":<customer_id>,"property":"customer_status\|customer_tags\|customer_region\|customer_industry","cli":true}'` | [base.md](references/base.md)                       |
 

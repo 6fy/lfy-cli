@@ -31,7 +31,7 @@ lfy-cli pipeline search '{"keywords": "<keywords>"}'
 lfy-cli pipeline get_sales_stage '{"gtm_id": <gtm_id>}'
 ```
 
-根据 GTM ID 获取商机阶段列表，包括阶段名称、里程碑目标、价值主张等信息。
+根据 GTM ID 获取商机阶段列表，包括阶段名称、里程碑目标、价值主张、各阶段推荐行动清单（含关键活动标记 `is_key_activity` 与执行清单 `checklist`）等信息。
 
 参见 [API 详情](pipeline_get_sales_stage.md)。
 
@@ -153,19 +153,55 @@ lfy-cli pipeline add_follow_up '{"pipeline_id": 123, "content": "<p>xxx</p>"}'
 - "帮我查一下这个商机的阶段信息"
 - "获取商机阶段"
 - "这个商机进行到哪一步了"
+- "这个阶段有哪些关键活动 / 推荐行动"
 
 **流程：**
 1. 提取用户提供的 `gtm_id`
 2. 调用 `get_sales_stage` 命令获取阶段信息
 3. 展示阶段列表信息
+4. 每阶段列出 `is_key_activity=true` 的行动名（按 `sort_no` 升序）；行动带非空 `checklist` 时附上清单项
 
 **展示结果：**
 
 📋 商机阶段信息：
 
-| 阶段名称     | 阶段类型值                                                      | 类型名称    | 里程碑目标       | 价值主张            | 建议天数                 |
-| ------------ | --------------------------------------------------------------- | ----------- | ---------------- | ------------------- | ------------------------ |
-| <stage_name> | <type_value>（10 线索 / 20 机会 / 30 交付 / 40 回款；无则为 0） | <type_name> | <milestone_goal> | <value_proposition> | <suggested_stage_days>天 |
+| 阶段名称     | 阶段类型值                                                      | 类型名称    | 里程碑目标       | 价值主张            | 建议天数                 | 关键活动                           |
+| ------------ | --------------------------------------------------------------- | ----------- | ---------------- | ------------------- | ------------------------ | ---------------------------------- |
+| <stage_name> | <type_value>（10 线索 / 20 机会 / 30 交付 / 40 回款；无则为 0） | <type_name> | <milestone_goal> | <value_proposition> | <suggested_stage_days>天 | <is_key_activity=true 的行动名>    |
+
+> 行动带 `checklist` 时在行动名下列出清单项；阶段无行动时该列写「—」。
+
+### 推进商机（阶段引导）
+
+用户在某个阶段不知道怎么推进时，用推荐行动和 `checklist` 引导他。
+
+**经典 query 示例：**
+- "这个商机下一步该做什么"
+- "我现在卡在这个阶段了，怎么办"
+- "这个阶段我该干哪些事"
+- "帮我看看怎么推进这个商机"
+
+**流程：**
+1. 若只有名称没有 ID，先用 `search` 得到 `pipeline_id`
+2. 调用 `get_pipeline_info` 拿到 `current_sales_stage`（当前所处阶段）
+3. 调用 `get_sales_stage`，按当前阶段的 `stage_name` 定位到对应阶段，取其 `recommended_actions`
+4. 引导顺序：
+   - 先给 `is_key_activity=true` 的关键活动（按 `sort_no` 升序）——这是该阶段必须拿到的结果
+   - 行动带非空 `checklist` 时，把清单项作为具体动作逐条给出——这是"具体怎么做"
+   - 无 `checklist` 的行动，结合 `milestone_goal` / `value_proposition` 给出建议
+5. 用清单项向用户提问/确认（如"清单里提到要给出培训文档+视频，这块准备了吗？"），把推荐任务变成可执行的下一步
+
+**展示结果：**
+
+🧭 您当前处于「<stage_name>」阶段，里程碑目标：<milestone_goal>
+
+接下来建议做：
+
+1. **<action_name>**（关键活动）
+   - <checklist 清单项逐条列出>
+2. <action_name>（无清单时给行动名 + 一句建议）
+
+**注意：** 当前阶段无 `recommended_actions`（为 `[]`）时，如实告知「该阶段暂无推荐行动配置」，不要编造行动。
 
 ### 获取商机详情
 
@@ -257,6 +293,7 @@ lfy-cli pipeline add_follow_up '{"pipeline_id": 123, "content": "<p>xxx</p>"}'
 - 「这个商机阶段调到 80%」
 - 「调整这条商机的预测金额到 98000」
 - 「把这条商机的负责人改成销售 A」
+- 「客户已报名，推进到下一阶段 / 升阶段」
 
 **流程：**
 
@@ -265,6 +302,8 @@ lfy-cli pipeline add_follow_up '{"pipeline_id": 123, "content": "<p>xxx</p>"}'
 3. 仅把用户要改的字段放入 `updates`，调用 `update_pipeline`
 4. `error_message`/CLI `Error` 含「您暂无权限」→ 说明无 detail 或 sales 不在白名单；含「商机不存在」→ 重新检查 `pipeline_id`
 5. 成功后展示 `pipeline_id` 与 `updated_time`，并对已修改字段做回显确认
+
+> **⚠️ 阶段推进字段名易错**：`updates` 里推进阶段的键是 **`stage_id`**（值 = `get_sales_stage` 返回的阶段 `stage_id`，长数字 ID）。**没有 `stage` 这个键**——传 `"stage"`（序号或百分比如 20/80）一律报 `参数错误`。升阶段前与销售确认目标阶段，再取该阶段在 `get_sales_stage` 返回里的 `stage_id` 传入。详见 [pipeline_update.md](pipeline_update.md) 的「阶段推进的正确写法」。
 
 ### 添加商机跟进记录
 

@@ -2,7 +2,7 @@
 
 > `lfy-cli` 是LFY提供的命令行程序，所有操作通过执行 `lfy-cli` 命令完成。
 
-通过 `lfy-cli schedule <接口名> '{}'` 与日程系统交互（查询与创建）。
+通过 `lfy-cli schedule <接口名> '{}'` 与日程系统交互（查询、创建、删除、修改名称/状态、任务跟进记录）。
 
 ## 注意事项
 
@@ -11,7 +11,7 @@
 - `get_recent_tasks` 返回的时间范围为：今天 + 前7天 + 后7天，共15天
 - 任务按开始时间排序
 - `task_type`、`status_value` 等技术字段默认不展示；`task_id` 仅用于拼任务详情链接，不在列表中单独列出
-- 当前版本**不支持修改/删除/标记完成**已有任务；**支持创建**个人非周期任务，见 [create_task](schedule_create_task.md)
+- 当前版本**支持创建**个人非周期任务，见 [create_task](schedule_create_task.md)；**支持删除**，见 [delete_task](schedule_delete_task.md)；**支持修改名称/状态/起止时间**，见 [update_task](schedule_update_task.md)（时间格式规则与 create_task 一致）；**支持任务跟进记录（评论）的添加与删除**，见 [add_task_follow_up](schedule_add_task_follow_up.md) / [delete_task_follow_up](schedule_delete_task_follow_up.md)；CLI 暂不支持查询任务的跟进列表（引导 Web 详情页）
 - **任务详情页**：`https://app.6fenyi.com/tasks/{task_id}`（将 `{task_id}` 换为接口返回的 `task_id` 数值）
 
 ### 改/删/完成已有任务（Agent 路由）
@@ -19,9 +19,16 @@
 | 用户意图 | Agent 行为 |
 | -------- | ---------- |
 | 新建、添加、创建一个任务/日程/提醒 | 走 `create_task` |
-| 修改、删除、完成、取消、延期 **已有** 任务（含提供了 `task_id`） | 说明 CLI **不支持**；引导用户在 Web 打开 `https://app.6fenyi.com/tasks/{task_id}` |
+| **删除**已有任务（含提供了 `task_id`） | 走 [delete_task](schedule_delete_task.md)；删除前与用户确认，不可恢复 |
+| **改名**已有任务 | 走 [update_task](schedule_update_task.md) 传 `task_name` |
+| **标记完成/进行中/待办** | 走 [update_task](schedule_update_task.md) 传 `status_value`（10/20/30） |
+| **改时间/改期**已有任务 | 走 [update_task](schedule_update_task.md) 传 `start_time`/`end_time`（规则与 create_task 一致，见上）；改到某日某时须起止都传，改到某天只传 `end_time` |
+| 修改负责人、描述等其他字段 | 说明 CLI **暂不支持**；引导用户在 Web 打开 `https://app.6fenyi.com/tasks/{task_id}` |
 | 误用「不支持任何修改」拒绝创建 | **禁止**；「创建」与「改已有」是不同能力 |
 | 记跟进 / 写备注 / 记录沟通，且提到客户或商机 | **不要** `create_task`；改走 [customer.md](customer.md) / [pipeline.md](pipeline.md) 的 `add_follow_up` |
+| 给**任务本身**加跟进/评论（不涉客户商机） | 走 [add_task_follow_up](schedule_add_task_follow_up.md)，需 `task_id` + 内容 |
+| **修改**任务跟进/评论的内容 | **没有修改接口**；先 [delete_task_follow_up](schedule_delete_task_follow_up.md) 删除，再 [add_task_follow_up](schedule_add_task_follow_up.md) 重建 |
+| **删除**任务跟进/评论 | 走 [delete_task_follow_up](schedule_delete_task_follow_up.md)；仅记录创建者本人可删，删除前与用户确认 |
 
 ## 展示格式约定（对话内 Markdown 表格）
 
@@ -93,8 +100,63 @@ lfy-cli schedule create_task '{"task_name":"名称","end_time":"2026-06-07"}'
 - `start_time`/`end_time` 支持 `YYYY-MM-DD` 或 `YYYY-MM-DD HH:mm`（到分钟，**不支持秒**）；两端**必须同粒度**，不能一个带时分一个不带
 - 带 `HH:mm` 时：`start_time` **必填**（不能省略、不能只给日期），且 `end_time` 须比 `start_time` **至少晚 15 分钟**（不能相同）；纯日期则可省略 `start_time`、可同一天
 - `content` 可选；HTML 详情，≤ 10000 字符；非空时写入 MongoDB 并关联任务
+- 选填 `customer_id`/`pipeline_id`/`stage_id`/`action_id` 关联客户/商机/销售阶段/推荐行动；**依赖链：行动→阶段→商机→客户**，归属不符直接报错；各 ID 来源命令见 [schedule_create_task.md](schedule_create_task.md) 的「取数顺序」
 
 参见 [API 详情](schedule_create_task.md)。
+
+### 删除日程/任务 (delete_task)
+
+```bash
+lfy-cli schedule delete_task '{"task_id":123}'
+```
+
+- `task_id` 必填；仅任务**负责人或创建者**可删
+- 删除为软删除并清理任务关联（客户/商机/阶段/行动关联一并移除），**不可恢复**；删除前必须与用户确认
+- 删除后自动触发刷新同步
+- 成功返回 `task_id`、`deleted_time`
+
+参见 [API 详情](schedule_delete_task.md)。
+
+### 修改日程/任务 (update_task)
+
+```bash
+lfy-cli schedule update_task '{"task_id":123,"task_name":"新名称","status_value":30}'
+lfy-cli schedule update_task '{"task_id":123,"start_time":"2026-11-26 17:00","end_time":"2026-11-26 17:30"}'
+```
+
+- 支持**名称**（`task_name`）、**状态**（`status_value`：10=待办，20=进行中，30=已完成）、**起止时间**（`start_time`/`end_time`）三组，至少提供一组
+- 时间格式**与 create_task 严格一致**：`YYYY-MM-DD` 或 `YYYY-MM-DD HH:mm`（不支持秒）；两端同粒度；带时分时 start_time 必填且 end_time 至少晚 15 分钟；纯日期可省略 start_time、可同天；改时间必须带 `end_time`
+- 改时间是**整体覆盖**起止时间；改负责人、描述等暂不支持
+- 仅任务**负责人或创建者**可改；修改后自动触发刷新同步
+- 成功返回 `task_id`、`updated_time`
+
+参见 [API 详情](schedule_update_task.md)。
+
+### 任务加跟进记录 (add_task_follow_up)
+
+```bash
+lfy-cli schedule add_task_follow_up '{"task_id":123,"content":"已电话沟通"}'
+```
+
+- `task_id`、`content` 均必填；内容为纯文本，非空且 ≤ 10000 字符
+- 与 Web 端任务详情评论一致；添加后自动触发刷新同步
+- **跟进记录不支持修改**：改内容 = `delete_task_follow_up` 删除 + `add_task_follow_up` 重建
+- 成功返回 `task_id`、`note_id`（**删除该跟进时要用**）、`create_time`
+
+参见 [API 详情](schedule_add_task_follow_up.md)。
+
+### 删除任务跟进记录 (delete_task_follow_up)
+
+```bash
+lfy-cli schedule delete_task_follow_up '{"note_id":245300000000001}'
+```
+
+- `note_id` 必填，来自 `add_task_follow_up` 返回的 `note_id`
+- **仅跟进记录创建者本人可删**；软删除并级联清理子级回复，不可恢复，删除前必须与用户确认
+- 删除后自动触发刷新同步
+- 成功返回 `note_id`、`deleted_time`
+
+参见 [API 详情](schedule_delete_task_follow_up.md)。
 
 ---
 
