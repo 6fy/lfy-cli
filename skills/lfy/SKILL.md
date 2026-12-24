@@ -52,10 +52,11 @@ metadata:
 
 ## 执行前置检查（每次执行命令前）
 
-1. **确认已安装 `lfy-cli`**：执行任何品类命令前，先检查 `lfy-cli` 是否可用（如 `lfy-cli --version`）。若未安装，先安装：
+1. **确认已安装 `lfy-cli`**：执行任何品类命令前，先检查 `lfy-cli` 是否可用（如 `lfy-cli --version`）。若未安装，先安装（**非全局**，装到 `~/.lfy`，再把命令目录加入 PATH）：
 
    ```bash
-   npm install -g @6fy/cli
+   npm install --prefix "$HOME/.lfy" @6fy/cli
+   echo 'export PATH="$HOME/.lfy/node_modules/.bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
    ```
 
    安装后**第一步是完成 LFY 系统授权**（申请 user key / user secret 并 `lfy-cli login`），详见 [auth.md](references/auth.md)。
@@ -158,7 +159,7 @@ metadata:
 
 用户新手入门时 Agent **按需读取** [getting_started.md](references/getting_started.md) 并逐步执行：
 
-1. **安装**：`npm install -g @6fy/cli`，`lfy-cli --version` 确认  
+1. **安装**：`npm install --prefix "$HOME/.lfy" @6fy/cli`（非全局，装到 `~/.lfy`，`~/.lfy/node_modules/.bin` 加入 PATH），`lfy-cli --version` 确认  
 2. **授权登录**：申请 key/secret → `lfy-cli login` → `lfy-cli status`（细节见 [auth.md](references/auth.md)）  
 3. **本周日程**：`lfy-cli upgrade`（当日首次）→ `lfy-cli schedule get_current_week '{"gtm_id":0,"sales_ids":[],"customer_ids":[],"limit":50}'` → 按 [schedule.md](references/schedule.md) 表格展示  
 
@@ -216,4 +217,4 @@ JSON 返回：
 - `release_note`: 发布说明
 
 
-3. **更新**：若本地 `skill_version` / `cli_version` 低于 `skill_latest_version` / `cli_latest_version`，分别执行 `npx skills add https://gitee.com/lfy-team/lfy-cli.git -y -g` 与 `npm install -g @6fy/cli@latest && lfy-cli upgrade`，或提示用户更新。必要时，请自动完成升级。
+3. **更新**：若本地 `skill_version` / `cli_version` 低于 `skill_latest_version` / `cli_latest_version`，分别执行 `npx skills add https://gitee.com/lfy-team/lfy-cli.git -y` 与 `npm install --prefix "$HOME/.lfy" @6fy/cli@latest && lfy-cli upgrade`，或提示用户更新。必要时，请自动完成升级。

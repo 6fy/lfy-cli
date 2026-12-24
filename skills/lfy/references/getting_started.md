@@ -20,7 +20,7 @@
 
 | 步骤 | 目标 | 关键动作 |
 | --- | --- | --- |
-| 1 | 安装 lfy-cli | `npm install -g @6fy/cli`，并确认命令可用 |
+| 1 | 安装 lfy-cli | `npm install --prefix "$HOME/.lfy" @6fy/cli`（非全局），`~/.lfy/node_modules/.bin` 加入 PATH，确认命令可用 |
 | 2 | 获取授权并登录 | 申请 key/secret → `lfy-cli login` → `lfy-cli status` 验证 |
 | 3 | 本周日程安排 | `lfy-cli upgrade`（当日首次）→ `schedule get_current_week` → 按表格展示 |
 
@@ -34,10 +34,11 @@
    lfy-cli --version
    ```
 
-2. 若命令不存在或报错，执行安装：
+2. 若命令不存在或报错，执行安装（**非全局**，装到 `~/.lfy`，并把命令目录加入 PATH）：
 
    ```bash
-   npm install -g @6fy/cli
+   npm install --prefix "$HOME/.lfy" @6fy/cli
+   echo 'export PATH="$HOME/.lfy/node_modules/.bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
    ```
 
 3. 再次执行 `lfy-cli --version` 确认成功。
@@ -98,7 +99,7 @@
 
 | 情况 | 处理 |
 | --- | --- |
-| 未安装 Node.js / npm | 说明需 Node.js ≥ 22，安装后再执行 `npm install -g @6fy/cli` |
+| 未安装 Node.js / npm | 说明需 Node.js ≥ 22，安装后再执行 `npm install --prefix "$HOME/.lfy" @6fy/cli`（非全局） |
 | `login` 失败 | 检查 key/secret 是否正确；仍失败可引导联系官方客服（按 SKILL 打开浏览器客服页面，无前置条件） |
 | `get_current_week` 报错 | 按 `Error:` 原文说明；已登录则检查网络与权限 |
 | 用户只想看「自己的」任务 | 可先 `lfy-cli user get_self '{}'` 取得本人 `user_id`，再将 `sales_ids` 设为 `[该 user_id]` 后重新查询 |

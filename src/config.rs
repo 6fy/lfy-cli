@@ -48,5 +48,10 @@ pub fn get_categories() -> Vec<CategoryInfo> {
         description: "基础能力 - 客户编辑下拉选项等",
     });
 
+    categories.push(CategoryInfo {
+        name: "finance",
+        description: "财务 - 实际回款列表查询（现金线）",
+    });
+
     categories
 }

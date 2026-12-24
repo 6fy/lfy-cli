@@ -1,6 +1,6 @@
 # 授权与登录
 
-安装完 `lfy-cli`（`npm install -g @6fy/cli`）后，**第一步是完成 LFY 系统授权**：需要申请 **user key** 与 **user secret**，再用它们登录绑定账号。
+安装完 `lfy-cli`（`npm install --prefix "$HOME/.lfy" @6fy/cli`，非全局）后，**第一步是完成 LFY 系统授权**：需要申请 **user key** 与 **user secret**，再用它们登录绑定账号。
 
 ## 第一步：申请 user key 与 user secret
 
